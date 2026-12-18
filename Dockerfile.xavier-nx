@@ -1,0 +1,22 @@
+FROM dustynv/l4t-pytorch:r35.4.1
+
+LABEL org.opencontainers.image.title="wyoming-voice-match-xavier-nx"
+LABEL org.opencontainers.image.source="https://github.com/jxlarrea/wyoming-voice-match"
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.xavier-nx.txt .
+RUN python3 -m pip install --no-cache-dir -r requirements.xavier-nx.txt \
+    && python3 -c "import torch, torchaudio, speechbrain, scipy; assert torch.version.cuda == \"11.4\"; print(torch.__version__, torch.version.cuda)"
+
+COPY patch_speechbrain_xavier.py .
+RUN python3 patch_speechbrain_xavier.py
+COPY wyoming_voice_match/ wyoming_voice_match/
+COPY scripts/ scripts/
+RUN mkdir -p /data/enrollment /data/voiceprints /data/models
+
+ENV DEVICE=cuda HF_HOME=/data/hf_cache
+EXPOSE 10350
+ENTRYPOINT ["python3", "-m", "wyoming_voice_match"]
